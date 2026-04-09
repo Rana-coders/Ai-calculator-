@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI API Cost Estimator — Know Your Monthly Bill Before It Hits</title>
+<meta name="description" content="Calculate your real monthly AI API costs across GPT-4, Claude, Gemini and more. Free tool for startups and agencies.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* ─── RESET & BASE ─── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:       #0c0c0f;
+    --surface:  #13131a;
+    --surface2: #1a1a24;
+    --border:   #2a2a38;
+    --border2:  #3a3a50;
+    --text:     #e8e8f0;
+    --muted:    #7070a0;
+    --accent:   #7c6af7;
+    --accent2:  #a594ff;
+    --green:    #34d97b;
+    --amber:    #f5a623;
+    --red:      #f05252;
+    --cyan:     #22d3ee;
+    --mono:     'DM Mono', monospace;
+    --sans:     'Syne', sans-serif;
+  }
+
+  html { font-size: 16px; scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ─── GRID NOISE TEXTURE ─── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(124,106,247,.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(124,106,247,.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ─── LAYOUT ─── */
+  .wrapper {
+    position: relative;
+    z-index: 1;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 0 20px 80px;
+  }
+
+  /* ─── HEADER ─── */
+  header {
+    padding: 52px 0 48px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+    animation: fadeUp .6s ease both;
+  }
+
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(124,106,247,.12);
+    border: 1px solid rgba(124,106,247,.3);
+    color: var(--accent2);
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 4px 12px;
+    border-radius: 20px;
+    letter-spacing: .08em;
+  }
+
+  .tag::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    background: var(--accent);
+    border-radius: 50%;
+    animation: blink 2s ease infinite;
+  }
+
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+  h1 {
+    font-size: clamp(2rem, 5vw, 3.2rem);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -.02em;
+  }
+
+  h1 em {
+    font-style: normal;
+    color: var(--accent2);
+  }
+
+  .sub {
+    font-size: 15px;
+    color: var(--muted);
+    max-width: 520px;
+    line-height: 1.65;
+    font-weight: 400;
+  }
+
+  /* ─── MAIN GRID ─── */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    gap: 20px;
+    align-items: start;
+    animation: fadeUp .6s .1s ease both;
+  }
+
+  @media (max-width: 720px) {
+    .main-grid { grid-template-columns: 1fr; }
+  }
+
+  /* ─── PANELS ─── */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+
+  .panel-head {
+    padding: 18px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .panel-head h2 {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .1em;
+    font-family: var(--mono);
+  }
+
+  .panel-body { padding: 24px; }
+
+  /* ─── MODEL SELECTOR ─── */
+  .model-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 24px;
+  }
+
+  .model-card {
+    background: var(--surface2);
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    cursor: pointer;
+    transition: border-color .15s, background .15s;
+    position: relative;
+  }
+
+  .model-card:hover { border-color: var(--border2); }
+
+  .model-card.active {
+    border-color: var(--accent);
+    background: rgba(124,106,247,.08);
+  }
+
+  .model-card.active::after {
+    content: '✓';
+    position: absolute;
+    top: 8px;
+    right: 10px;
+    font-size: 11px;
+    color: var(--accent2);
+    font-family: var(--mono);
+  }
+
+  .model-name {
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 3px;
+  }
+
+  .model-price {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .model-badge {
+    display: inline-block;
+    font-size: 9px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 4px;
+    margin-top: 5px;
+    letter-spacing: .05em;
+  }
+
+  .badge-fast { background: rgba(52,217,123,.15); color: var(--green); }
+  .badge-smart { background: rgba(124,106,247,.15); color: var(--accent2); }
+  .badge-cheap { background: rgba(245,166,35,.15); color: var(--amber); }
+  .badge-balanced { background: rgba(34,211,238,.15); color: var(--cyan); }
+
+  /* ─── FORM FIELDS ─── */
+  .field-group { margin-bottom: 20px; }
+
+  .field-group label {
+    display: block;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    margin-bottom: 8px;
+  }
+
+  .field-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .input-wrap {
+    position: relative;
+  }
+
+  .input-wrap input,
+  .input-wrap select {
+    width: 100%;
+    background: var(--surface2);
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    outline: none;
+    transition: border-color .15s;
+    appearance: none;
+  }
+
+  .input-wrap input:focus,
+  .input-wrap select:focus {
+    border-color: var(--accent);
+  }
+
+  .input-unit {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    pointer-events: none;
+  }
+
+  .input-wrap input { padding-right: 50px; }
+
+  /* ─── RANGE SLIDER ─── */
+  .slider-wrap { margin-bottom: 20px; }
+
+  .slider-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 8px;
+  }
+
+  .slider-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .08em;
+  }
+
+  .slider-val {
+    font-family: var(--mono);
+    font-size: 14px;
+    color: var(--accent2);
+    font-weight: 500;
+  }
+
+  input[type=range] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    background: var(--border2);
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px;
+    height: 16px;
+    background: var(--accent);
+    border-radius: 50%;
+    cursor: pointer;
+    transition: transform .1s;
+  }
+
+  input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+
+  /* ─── RESULT PANEL ─── */
+  .result-panel {
+    position: sticky;
+    top: 20px;
+  }
+
+  .bill-display {
+    text-align: center;
+    padding: 28px 24px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .bill-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .1em;
+    margin-bottom: 10px;
+  }
+
+  .bill-amount {
+    font-family: var(--mono);
+    font-size: 3rem;
+    font-weight: 500;
+    line-height: 1;
+    color: var(--text);
+    transition: all .3s ease;
+  }
+
+  .bill-amount.cheap { color: var(--green); }
+  .bill-amount.moderate { color: var(--amber); }
+  .bill-amount.expensive { color: var(--red); }
+
+  .bill-sub {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 6px;
+    font-family: var(--mono);
+  }
+
+  /* ─── BREAKDOWN LIST ─── */
+  .breakdown { padding: 20px 24px; }
+
+  .breakdown-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+
+  .breakdown-row:last-child { border-bottom: none; }
+
+  .breakdown-key {
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+
+  .breakdown-val {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  /* ─── VERDICT BADGE ─── */
+  .verdict {
+    margin: 0 24px 24px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    font-size: 12px;
+    line-height: 1.6;
+    font-family: var(--mono);
+  }
+
+  .verdict.cheap { background: rgba(52,217,123,.08); border: 1px solid rgba(52,217,123,.2); color: var(--green); }
+  .verdict.moderate { background: rgba(245,166,35,.08); border: 1px solid rgba(245,166,35,.2); color: var(--amber); }
+  .verdict.expensive { background: rgba(240,82,82,.08); border: 1px solid rgba(240,82,82,.2); color: var(--red); }
+
+  /* ─── USAGE BARS ─── */
+  .usage-section {
+    padding: 0 24px 24px;
+  }
+
+  .usage-label-row {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    margin-bottom: 5px;
+  }
+
+  .bar-track {
+    height: 5px;
+    background: var(--border);
+    border-radius: 3px;
+    margin-bottom: 12px;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width .5s cubic-bezier(.4,0,.2,1);
+  }
+
+  .bar-input { background: var(--accent); }
+  .bar-output { background: var(--cyan); }
+
+  /* ─── COMPARE TABLE ─── */
+  .compare-section {
+    margin-top: 20px;
+    animation: fadeUp .6s .2s ease both;
+  }
+
+  .compare-section h3 {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    font-family: var(--mono);
+    text-transform: uppercase;
+    letter-spacing: .1em;
+    margin-bottom: 12px;
+    padding: 0 4px;
+  }
+
+  .compare-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+
+  @media (max-width: 600px) {
+    .compare-grid { grid-template-columns: repeat(2,1fr); }
+  }
+
+  .compare-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    text-align: center;
+    transition: border-color .15s;
+  }
+
+  .compare-card.winner {
+    border-color: var(--green);
+    background: rgba(52,217,123,.04);
+  }
+
+  .compare-card .cc-name {
+    font-size: 11px;
+    color: var(--muted);
+    font-family: var(--mono);
+    margin-bottom: 8px;
+  }
+
+  .compare-card .cc-cost {
+    font-family: var(--mono);
+    font-size: 18px;
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  .compare-card.winner .cc-cost { color: var(--green); }
+
+  .compare-card .cc-savings {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  .compare-card.winner .cc-badge {
+    display: inline-block;
+    background: rgba(52,217,123,.15);
+    color: var(--green);
+    font-size: 9px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    margin-top: 5px;
+    font-family: var(--mono);
+    letter-spacing: .05em;
+  }
+
+  /* ─── COPY BUTTON ─── */
+  .cta-row {
+    display: flex;
+    gap: 8px;
+    padding: 20px 24px;
+    border-top: 1px solid var(--border);
+  }
+
+  .btn {
+    flex: 1;
+    padding: 11px;
+    border-radius: 8px;
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    transition: opacity .15s, transform .1s;
+  }
+
+  .btn:active { transform: scale(.97); }
+  .btn:hover { opacity: .85; }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+  }
+
+  .btn-ghost {
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+
+  /* ─── FOOTER ─── */
+  footer {
+    margin-top: 60px;
+    padding: 30px 0;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    animation: fadeUp .6s .3s ease both;
+  }
+
+  .footer-brand { font-weight: 500; color: var(--accent2); }
+
+  /* ─── ANIMATIONS ─── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ─── TOOLTIP ─── */
+  .info {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 14px;
+    height: 14px;
+    background: var(--border2);
+    border-radius: 50%;
+    font-size: 9px;
+    color: var(--muted);
+    cursor: help;
+    margin-left: 5px;
+    font-family: var(--mono);
+    vertical-align: middle;
+  }
+
+  /* ─── MOBILE ─── */
+  @media (max-width: 480px) {
+    .model-grid { grid-template-columns: 1fr; }
+    .field-row { grid-template-columns: 1fr; }
+    .bill-amount { font-size: 2.4rem; }
+    header { padding: 32px 0 28px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrapper">
+
+  <!-- HEADER -->
+  <header>
+    <div class="tag">MICRO-TOOL · AI COST CALCULATOR</div>
+    <h1>Know your <em>AI bill</em><br>before it hits.</h1>
+    <p class="sub">Estimate real monthly API costs across GPT-4o, Claude, Gemini, and Mistral. Built for startups, agencies, and solo developers burning credits they can't track.</p>
+  </header>
+
+  <!-- MAIN GRID -->
+  <div class="main-grid">
+
+    <!-- LEFT: INPUTS -->
+    <div class="panel">
+      <div class="panel-head">
+        <h2>01 — Select Model</h2>
+      </div>
+      <div class="panel-body">
+
+        <!-- MODEL CARDS -->
+        <div class="model-grid" id="modelGrid">
+          <div class="model-card active" data-model="gpt4o" onclick="selectModel(this)">
+            <div class="model-name">GPT-4o</div>
+            <div class="model-price">$5 / $15 per 1M tk</div>
+            <span class="model-badge badge-smart">SMARTEST</span>
+          </div>
+          <div class="model-card" data-model="gpt4omini" onclick="selectModel(this)">
+            <div class="model-name">GPT-4o mini</div>
+            <div class="model-price">$0.15 / $0.60 per 1M tk</div>
+            <span class="model-badge badge-cheap">CHEAPEST GPT</span>
+          </div>
+          <div class="model-card" data-model="claude35" onclick="selectModel(this)">
+            <div class="model-name">Claude 3.5 Sonnet</div>
+            <div class="model-price">$3 / $15 per 1M tk</div>
+            <span class="model-badge badge-balanced">BALANCED</span>
+          </div>
+          <div class="model-card" data-model="gemini15" onclick="selectModel(this)">
+            <div class="model-name">Gemini 1.5 Pro</div>
+            <div class="model-price">$1.25 / $5 per 1M tk</div>
+            <span class="model-badge badge-fast">FAST</span>
+          </div>
+          <div class="model-card" data-model="mistral" onclick="selectModel(this)">
+            <div class="model-name">Mistral Large</div>
+            <div class="model-price">$2 / $6 per 1M tk</div>
+            <span class="model-badge badge-balanced">OPEN SOURCE</span>
+          </div>
+          <div class="model-card" data-model="claude3h" onclick="selectModel(this)">
+            <div class="model-name">Claude 3 Haiku</div>
+            <div class="model-price">$0.25 / $1.25 per 1M tk</div>
+            <span class="model-badge badge-cheap">CHEAPEST</span>
+          </div>
+        </div>
+
+        <!-- DIVIDER -->
+        <div class="panel-head" style="margin:0 -24px 20px;padding:14px 24px">
+          <h2>02 — Usage Inputs</h2>
+        </div>
+
+        <!-- CALLS PER DAY -->
+        <div class="slider-wrap">
+          <div class="slider-header">
+            <span class="slider-label">API calls / day</span>
+            <span class="slider-val" id="callsVal">500</span>
+          </div>
+          <input type="range" min="10" max="100000" step="10" value="500" id="callsRange"
+            oninput="document.getElementById('callsVal').textContent=Number(this.value).toLocaleString(); calculate()">
+        </div>
+
+        <!-- AVG TOKENS INPUT + OUTPUT -->
+        <div class="field-group">
+          <label>Avg tokens per call</label>
+          <div class="field-row">
+            <div class="input-wrap">
+              <input type="number" id="inputTokens" value="500" min="1" max="128000"
+                oninput="calculate()" placeholder="500">
+              <span class="input-unit">in</span>
+            </div>
+            <div class="input-wrap">
+              <input type="number" id="outputTokens" value="300" min="1" max="128000"
+                oninput="calculate()" placeholder="300">
+              <span class="input-unit">out</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- EXTRA -->
+        <div class="field-group">
+          <label>Working days / month <span class="info">?</span></label>
+          <div class="input-wrap" style="max-width:140px">
+            <input type="number" id="daysMonth" value="30" min="1" max="31"
+              oninput="calculate()" placeholder="30">
+            <span class="input-unit">days</span>
+          </div>
+        </div>
+
+        <!-- OVERHEAD MULTIPLIER -->
+        <div class="slider-wrap">
+          <div class="slider-header">
+            <span class="slider-label">Overhead / retries buffer</span>
+            <span class="slider-val" id="overheadVal">1.2×</span>
+          </div>
+          <input type="range" min="1" max="3" step=".1" value="1.2" id="overheadRange"
+            oninput="document.getElementById('overheadVal').textContent=parseFloat(this.value).toFixed(1)+'×'; calculate()">
+        </div>
+
+      </div>
+    </div><!-- /left panel -->
+
+    <!-- RIGHT: RESULTS -->
+    <div class="panel result-panel">
+
+      <!-- BIG NUMBER -->
+      <div class="bill-display">
+        <div class="bill-label">Estimated monthly cost</div>
+        <div class="bill-amount" id="billAmount">$0.00</div>
+        <div class="bill-sub" id="billSub">0 calls/month · 0 tokens</div>
+      </div>
+
+      <!-- BREAKDOWN -->
+      <div class="breakdown">
+        <div class="breakdown-row">
+          <span class="breakdown-key">Total calls/month</span>
+          <span class="breakdown-val" id="bCalls">—</span>
+        </div>
+        <div class="breakdown-row">
+          <span class="breakdown-key">Total input tokens</span>
+          <span class="breakdown-val" id="bInputTk">—</span>
+        </div>
+        <div class="breakdown-row">
+          <span class="breakdown-key">Total output tokens</span>
+          <span class="breakdown-val" id="bOutputTk">—</span>
+        </div>
+        <div class="breakdown-row">
+          <span class="breakdown-key">Input cost</span>
+          <span class="breakdown-val" id="bInputCost">—</span>
+        </div>
+        <div class="breakdown-row">
+          <span class="breakdown-key">Output cost</span>
+          <span class="breakdown-val" id="bOutputCost">—</span>
+        </div>
+        <div class="breakdown-row">
+          <span class="breakdown-key">Overhead buffer</span>
+          <span class="breakdown-val" id="bOverhead">—</span>
+        </div>
+      </div>
+
+      <!-- TOKEN BARS -->
+      <div class="usage-section">
+        <div class="usage-label-row">
+          <span>Input tokens (purple)</span>
+          <span id="barInputPct">50%</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill bar-input" id="barInput" style="width:50%"></div></div>
+        <div class="usage-label-row">
+          <span>Output tokens (cyan)</span>
+          <span id="barOutputPct">50%</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill bar-output" id="barOutput" style="width:50%"></div></div>
+      </div>
+
+      <!-- VERDICT -->
+      <div class="verdict cheap" id="verdict">
+        ✦ Calculating your estimate...
+      </div>
+
+      <!-- CTA -->
+      <div class="cta-row">
+        <button class="btn btn-primary" onclick="copyReport()">Copy Report</button>
+        <button class="btn btn-ghost" onclick="resetForm()">Reset</button>
+      </div>
+
+    </div><!-- /right panel -->
+  </div><!-- /main-grid -->
+
+  <!-- COMPARE ALL MODELS -->
+  <div class="compare-section">
+    <h3>All models — same usage</h3>
+    <div class="compare-grid" id="compareGrid"></div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer>
+    <span>Prices are estimates based on public API pricing. Always verify with provider.</span>
+    <span class="footer-brand">AI Cost Estimator · Free Tool</span>
+  </footer>
+
+</div><!-- /wrapper -->
+
+<script>
+// ── MODEL PRICING DATA (per 1M tokens) ──
+const MODELS = {
+  gpt4o:      { name: 'GPT-4o',           input: 5.00,  output: 15.00 },
+  gpt4omini:  { name: 'GPT-4o mini',      input: 0.15,  output: 0.60  },
+  claude35:   { name: 'Claude 3.5 Sonnet',input: 3.00,  output: 15.00 },
+  gemini15:   { name: 'Gemini 1.5 Pro',   input: 1.25,  output: 5.00  },
+  mistral:    { name: 'Mistral Large',     input: 2.00,  output: 6.00  },
+  claude3h:   { name: 'Claude 3 Haiku',   input: 0.25,  output: 1.25  },
+};
+
+let activeModel = 'gpt4o';
+
+function selectModel(el) {
+  document.querySelectorAll('.model-card').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  activeModel = el.dataset.model;
+  calculate();
+}
+
+function getInputs() {
+  return {
+    calls:    parseInt(document.getElementById('callsRange').value) || 500,
+    inputTk:  parseInt(document.getElementById('inputTokens').value) || 500,
+    outputTk: parseInt(document.getElementById('outputTokens').value) || 300,
+    days:     parseInt(document.getElementById('daysMonth').value) || 30,
+    overhead: parseFloat(document.getElementById('overheadRange').value) || 1.2,
+  };
+}
+
+function calcCost(modelKey, inp) {
+  const m = MODELS[modelKey];
+  const totalCalls    = inp.calls * inp.days;
+  const totalInputTk  = totalCalls * inp.inputTk;
+  const totalOutputTk = totalCalls * inp.outputTk;
+  const inputCost     = (totalInputTk  / 1_000_000) * m.input;
+  const outputCost    = (totalOutputTk / 1_000_000) * m.output;
+  const baseCost      = inputCost + outputCost;
+  const finalCost     = baseCost * inp.overhead;
+  return { totalCalls, totalInputTk, totalOutputTk, inputCost, outputCost, baseCost, finalCost };
+}
+
+function fmt(n) {
+  if (n >= 1_000_000) return (n/1_000_000).toFixed(2) + 'M';
+  if (n >= 1_000)     return (n/1_000).toFixed(1) + 'K';
+  return n.toLocaleString();
+}
+
+function fmtUSD(n) {
+  if (n < 0.01) return '$' + n.toFixed(4);
+  if (n < 1)    return '$' + n.toFixed(3);
+  return '$' + n.toFixed(2);
+}
+
+function calculate() {
+  const inp  = getInputs();
+  const res  = calcCost(activeModel, inp);
+
+  // Big number
+  const amountEl = document.getElementById('billAmount');
+  const cost = res.finalCost;
+  amountEl.textContent = cost < 0.001 ? '<$0.001' : (cost >= 10000 ? '$' + Math.round(cost).toLocaleString() : fmtUSD(cost));
+
+  // Color class
+  amountEl.className = 'bill-amount';
+  if      (cost < 10)   amountEl.classList.add('cheap');
+  else if (cost < 100)  amountEl.classList.add('moderate');
+  else                  amountEl.classList.add('expensive');
+
+  document.getElementById('billSub').textContent =
+    fmt(res.totalCalls) + ' calls/mo · ' + fmt(res.totalInputTk + res.totalOutputTk) + ' total tokens';
+
+  // Breakdown
+  document.getElementById('bCalls').textContent      = fmt(res.totalCalls);
+  document.getElementById('bInputTk').textContent    = fmt(res.totalInputTk);
+  document.getElementById('bOutputTk').textContent   = fmt(res.totalOutputTk);
+  document.getElementById('bInputCost').textContent  = fmtUSD(res.inputCost);
+  document.getElementById('bOutputCost').textContent = fmtUSD(res.outputCost);
+  document.getElementById('bOverhead').textContent   = inp.overhead.toFixed(1) + '× buffer = +' + fmtUSD(res.finalCost - res.baseCost);
+
+  // Bars
+  const totalTk = res.totalInputTk + res.totalOutputTk || 1;
+  const inPct   = Math.round(res.totalInputTk / totalTk * 100);
+  const outPct  = 100 - inPct;
+  document.getElementById('barInput').style.width    = inPct + '%';
+  document.getElementById('barOutput').style.width   = outPct + '%';
+  document.getElementById('barInputPct').textContent  = inPct + '%';
+  document.getElementById('barOutputPct').textContent = outPct + '%';
+
+  // Verdict
+  const verdictEl = document.getElementById('verdict');
+  verdictEl.className = 'verdict';
+  if (cost < 10) {
+    verdictEl.classList.add('cheap');
+    verdictEl.textContent = '✦ Great news — this is very affordable. ' + MODELS[activeModel].name + ' at this volume costs less than a coffee/month.';
+  } else if (cost < 100) {
+    verdictEl.classList.add('moderate');
+    verdictEl.textContent = '⚠ Moderate spend. Consider batching requests or switching to a cheaper model to cut costs.';
+  } else {
+    verdictEl.classList.add('expensive');
+    verdictEl.textContent = '⚡ High cost detected. At this volume, optimising tokens or switching models could save you hundreds monthly.';
+  }
+
+  // Compare grid
+  buildCompare(inp, cost);
+}
+
+function buildCompare(inp, activeCost) {
+  const grid = document.getElementById('compareGrid');
+  let minCost = Infinity;
+  let minKey = '';
+
+  const costs = {};
+  for (const [k] of Object.entries(MODELS)) {
+    costs[k] = calcCost(k, inp).finalCost;
+    if (costs[k] < minCost) { minCost = costs[k]; minKey = k; }
+  }
+
+  grid.innerHTML = Object.entries(MODELS).map(([k, m]) => {
+    const c = costs[k];
+    const isWinner = k === minKey;
+    const savings = activeCost - c;
+    return `<div class="compare-card ${isWinner ? 'winner' : ''}">
+      <div class="cc-name">${m.name}</div>
+      <div class="cc-cost">${fmtUSD(c)}</div>
+      ${isWinner
+        ? `<div class="cc-savings">cheapest option</div><span class="cc-badge">BEST VALUE</span>`
+        : `<div class="cc-savings">${savings > 0 ? 'save ' + fmtUSD(Math.abs(savings)) : '+' + fmtUSD(Math.abs(savings))}</div>`
+      }
+    </div>`;
+  }).join('');
+}
+
+function copyReport() {
+  const inp = getInputs();
+  const res = calcCost(activeModel, inp);
+  const m   = MODELS[activeModel];
+  const text = `AI API Cost Report
+==================
+Model:          ${m.name}
+Monthly calls:  ${fmt(res.totalCalls)}
+Input tokens:   ${fmt(res.totalInputTk)}
+Output tokens:  ${fmt(res.totalOutputTk)}
+Input cost:     ${fmtUSD(res.inputCost)}
+Output cost:    ${fmtUSD(res.outputCost)}
+Overhead (${inp.overhead.toFixed(1)}x): +${fmtUSD(res.finalCost - res.baseCost)}
+─────────────────
+TOTAL/MONTH:    ${fmtUSD(res.finalCost)}
+
+Generated by AI Cost Estimator`;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.querySelector('.btn-primary');
+    btn.textContent = 'Copied ✓';
+    setTimeout(() => btn.textContent = 'Copy Report', 2000);
+  });
+}
+
+function resetForm() {
+  document.getElementById('callsRange').value   = 500;
+  document.getElementById('callsVal').textContent = '500';
+  document.getElementById('inputTokens').value  = 500;
+  document.getElementById('outputTokens').value = 300;
+  document.getElementById('daysMonth').value    = 30;
+  document.getElementById('overheadRange').value = 1.2;
+  document.getElementById('overheadVal').textContent = '1.2×';
+  document.querySelectorAll('.model-card').forEach(c => c.classList.remove('active'));
+  document.querySelector('[data-model="gpt4o"]').classList.add('active');
+  activeModel = 'gpt4o';
+  calculate();
+}
+
+// Init
+calculate();
+</script>
+</body>
+</html>
